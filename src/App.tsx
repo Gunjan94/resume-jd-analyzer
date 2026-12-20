@@ -64,6 +64,7 @@ export default function App() {
   const [extracting, setExtracting] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
   const [showAll, setShowAll] = useState(false);
+  const [step, setStep] = useState<"job" | "resume" | "results">("results");
   const fileRef = useRef<HTMLInputElement>(null);
   const savedRef = useRef<HTMLInputElement>(null);
 
@@ -85,6 +86,7 @@ export default function App() {
     setStale(false);
     setError("");
     setShowAll(false);
+    setStep("results");
     setTimeout(() => document.getElementById("results")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
   };
 
@@ -104,6 +106,7 @@ export default function App() {
     setStale(false);
     setError("");
     setFilter("all");
+    setStep("results");
   };
 
   const clearAll = () => {
@@ -111,6 +114,7 @@ export default function App() {
     setResume("");
     setStale(true);
     setError("");
+    setStep("job");
   };
 
   const importFile = async (file: File | undefined) => {
@@ -148,6 +152,7 @@ export default function App() {
       setStale(false);
       setError("");
       setFilter("all");
+      setStep("results");
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not open that analysis.");
     }
@@ -170,10 +175,9 @@ export default function App() {
       <main id="top">
         <section className="intro">
           <p className="eyebrow">Resume-to-JD gap analyzer</p>
-          <h1>Show the evidence.<br />Close the real gaps.</h1>
+          <h1>Show the evidence. Close the real gaps.</h1>
           <p className="intro-copy">
-            Compare a job description with your resume, see which requirements have evidence, and download a report you
-            can use to improve it. No account, no upload, no invented experience.
+            Compare a role with your resume, check the evidence behind every match, and download a private report.
           </p>
         </section>
 
@@ -181,7 +185,7 @@ export default function App() {
           <div className="workspace-toolbar">
             <div>
               <h2>Your comparison</h2>
-              <p>Sample data is loaded so you can try it immediately.</p>
+              <p>Three steps, one evidence report. Sample data is loaded.</p>
             </div>
             <div className="toolbar-actions">
               <button className="text-button" type="button" onClick={loadSample}>
@@ -197,73 +201,117 @@ export default function App() {
             </div>
           </div>
 
-          <div className="editor-grid">
-            <div className="editor-panel">
-              <div className="editor-heading">
-                <div>
-                  <span className="step-label">01</span>
-                  <h3>Job description</h3>
-                </div>
-                <span className="word-count">{wordCount(jobDescription)} words</span>
-              </div>
-              <textarea
-                aria-label="Job description"
-                value={jobDescription}
-                onChange={(event) => updateJob(event.target.value)}
-                placeholder="Paste the full job description, including required and preferred qualifications."
-                spellCheck
-              />
-            </div>
+          <nav className="step-nav" aria-label="Comparison steps">
+            <button className={step === "job" ? "active" : ""} type="button" onClick={() => setStep("job")}>
+              <span className="step-number">01</span>
+              <span>
+                <strong>Job description</strong>
+                <small>{wordCount(jobDescription)} words</small>
+              </span>
+            </button>
+            <button className={step === "resume" ? "active" : ""} type="button" onClick={() => setStep("resume")}>
+              <span className="step-number">02</span>
+              <span>
+                <strong>Resume</strong>
+                <small>{wordCount(resume)} words</small>
+              </span>
+            </button>
+            <button className={step === "results" ? "active" : ""} type="button" onClick={() => setStep("results")}>
+              <span className="step-number">03</span>
+              <span>
+                <strong>Analysis</strong>
+                <small>{analysis.score}% coverage</small>
+              </span>
+            </button>
+          </nav>
 
-            <div className="editor-panel">
-              <div className="editor-heading">
-                <div>
-                  <span className="step-label">02</span>
-                  <h3>Your resume</h3>
+          {step === "job" && (
+            <div className="single-editor">
+              <div className="editor-panel">
+                <div className="editor-heading">
+                  <div>
+                    <span className="step-label">STEP 01</span>
+                    <h3>Paste the full job description</h3>
+                  </div>
+                  <span className="word-count">{wordCount(jobDescription)} words</span>
                 </div>
-                <span className="word-count">{wordCount(resume)} words</span>
-              </div>
-              <div
-                className={`upload-zone ${extracting ? "busy" : ""}`}
-                onDragOver={(event) => event.preventDefault()}
-                onDrop={onDrop}
-              >
-                <input
-                  ref={fileRef}
-                  className="visually-hidden"
-                  type="file"
-                  accept={ACCEPTED_EXTENSIONS.join(",")}
-                  onChange={onFile}
-                  aria-label="Upload resume"
+                <textarea
+                  aria-label="Job description"
+                  value={jobDescription}
+                  onChange={(event) => updateJob(event.target.value)}
+                  placeholder="Paste the full job description, including required and preferred qualifications."
+                  spellCheck
                 />
-                <button className="upload-button" type="button" onClick={() => fileRef.current?.click()}>
-                  {extracting ? "Reading file…" : "Upload resume"}
+              </div>
+              <div className="step-actions">
+                <span>Include the qualifications section so the weighting is accurate.</span>
+                <button className="primary-button" type="button" onClick={() => setStep("resume")}>
+                  Continue to resume
+                </button>
+              </div>
+            </div>
+          )}
+
+          {step === "resume" && (
+            <div className="single-editor">
+              <div className="editor-panel">
+                <div className="editor-heading">
+                  <div>
+                    <span className="step-label">STEP 02</span>
+                    <h3>Upload or paste your resume</h3>
+                  </div>
+                  <span className="word-count">{wordCount(resume)} words</span>
+                </div>
+                <div
+                  className={`upload-zone ${extracting ? "busy" : ""}`}
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={onDrop}
+                >
+                  <input
+                    ref={fileRef}
+                    className="visually-hidden"
+                    type="file"
+                    accept={ACCEPTED_EXTENSIONS.join(",")}
+                    onChange={onFile}
+                    aria-label="Upload resume"
+                  />
+                  <button className="upload-button" type="button" onClick={() => fileRef.current?.click()}>
+                    {extracting ? "Reading file…" : "Upload resume"}
+                  </button>
+                  <span>
+                    PDF, DOCX, TXT or MD, up to {MAX_FILE_BYTES / 1024 / 1024} MB. Parsed on this device.
+                  </span>
+                </div>
+                <textarea
+                  aria-label="Resume"
+                  value={resume}
+                  onChange={(event) => updateResume(event.target.value)}
+                  placeholder="Paste your resume, or upload a file above."
+                  spellCheck
+                />
+              </div>
+              <div className="step-actions">
+                <button className="secondary-button" type="button" onClick={() => setStep("job")}>
+                  Back to job
                 </button>
                 <span>
-                  PDF, DOCX, TXT or MD, up to {MAX_FILE_BYTES / 1024 / 1024} MB. Parsed on this device.
+                  {stale
+                    ? "Inputs changed. Run the analysis to refresh the report."
+                    : "Required skills weigh 3, other skills 2 and preferred skills 1."}
                 </span>
+                <button className="primary-button" type="button" onClick={runAnalysis}>
+                  Analyze my fit
+                </button>
               </div>
-              <textarea
-                aria-label="Resume"
-                value={resume}
-                onChange={(event) => updateResume(event.target.value)}
-                placeholder="Paste your resume, or upload a file above."
-                spellCheck
-              />
             </div>
-          </div>
+          )}
 
+          {step === "results" && (
+            <p className="results-step-note">
+              Reviewing the latest analysis. Use the steps above to change the job description or resume.
+            </p>
+          )}
           {error && <p className="error-banner">{error}</p>}
-          <div className="analyze-bar">
-            <span>
-              {stale
-                ? "Inputs changed. Run the analysis to refresh the report."
-                : "Transparent scoring: required skills weigh 3, other skills 2 and preferred skills 1."}
-            </span>
-            <button className="primary-button" type="button" onClick={runAnalysis}>
-              Analyze my fit
-            </button>
-          </div>
         </section>
 
         <section className="results" id="results">

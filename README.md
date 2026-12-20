@@ -4,7 +4,7 @@
 
 Paste a job description, upload or paste a resume, and see which requirements have evidence and which are missing. Download a standalone report or save the analysis to reopen later.
 
-No account, upload, analytics or AI service. Resume files are parsed in the browser and never sent to a server.
+The workbench has three steps: job description, resume, then analysis. No account, upload, analytics or AI service. Resume files are parsed in the browser and never sent to a server.
 
 <picture>
   <source media="(max-width: 640px)" srcset="docs/images/mobile.png">

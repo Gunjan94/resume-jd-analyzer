@@ -434,3 +434,148 @@ footer {
   body { background: #fff; }
   .result-section, .category-section, .score-card { break-inside: avoid; box-shadow: none; }
 }
+
+/* Workbench identity: deliberately distinct from the green SG Tax Planner. */
+:root {
+  --green: #3b5ccc;
+  --green-dark: #152642;
+  --green-soft: #e8edfb;
+  --lime: #ffb45c;
+  --ink: #182235;
+  --muted: #626d80;
+  --line: #d9dfeb;
+  --paper: #ffffff;
+  --danger: #b24935;
+  --shadow: none;
+}
+
+body { background: #f5f7fb; }
+
+.site-header {
+  max-width: none;
+  padding: 18px max(32px, calc((100vw - 1240px) / 2 + 32px));
+  background: #152642;
+  border-bottom: 1px solid #263a5c;
+}
+.brand { color: #fff; }
+.brand-mark { background: #3b5ccc; color: #fff; border-radius: 6px; }
+.privacy-badge { color: #b8c6df; }
+.privacy-dot { background: #71d6a4; box-shadow: 0 0 0 4px rgba(113, 214, 164, 0.12); }
+
+.intro { max-width: 1240px; padding: 28px 0 22px; }
+.intro .eyebrow { color: #3b5ccc; font-size: 11px; }
+.intro h1 {
+  color: #152642;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 36px;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  font-weight: 500;
+}
+.intro h1 br { display: none; }
+.intro-copy { max-width: 680px; margin-top: 10px; color: #626d80; font-size: 14px; line-height: 1.6; }
+
+.workspace-card {
+  padding: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  border-color: #d9dfeb;
+  box-shadow: 0 12px 32px rgba(21, 38, 66, 0.05);
+}
+.workspace-toolbar { padding: 20px 24px; margin: 0; }
+.workspace-toolbar h2 { color: #152642; font-size: 16px; }
+.workspace-toolbar p { color: #626d80; }
+.text-button { color: #3b5ccc; }
+
+.step-nav {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: #f8faff;
+}
+.step-nav button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 20px;
+  border: 0;
+  border-right: 1px solid var(--line);
+  background: transparent;
+  color: #626d80;
+  text-align: left;
+}
+.step-nav button:last-child { border-right: 0; }
+.step-nav button.active { background: #fff; box-shadow: inset 0 -3px 0 #3b5ccc; color: #152642; }
+.step-number {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  background: #e8edfb;
+  color: #3b5ccc;
+  font-size: 11px;
+  font-weight: 750;
+}
+.step-nav button.active .step-number { background: #3b5ccc; color: #fff; }
+.step-nav button strong { display: block; font-size: 12px; }
+.step-nav button small { display: block; margin-top: 3px; color: #778398; font-size: 10px; }
+
+.single-editor { padding: 24px; }
+.editor-panel { border-radius: 6px; border-color: #d9dfeb; background: #fbfcfe; }
+.editor-panel textarea { min-height: 350px; border-radius: 6px; }
+.step-label { color: #3b5ccc; letter-spacing: 0.08em; }
+.step-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 18px; }
+.step-actions > span { color: #626d80; font-size: 12px; text-align: center; }
+.results-step-note { margin: 0; padding: 20px 24px; color: #626d80; font-size: 12px; }
+
+.primary-button, .secondary-button { border-radius: 6px; }
+.primary-button { background: #3b5ccc; border-color: #3b5ccc; }
+.primary-button:hover { background: #2d49aa; }
+.secondary-button { color: #263d71; border-color: #ccd5e7; }
+.secondary-button:hover { background: #f0f3fb; }
+
+.results { padding-top: 38px; }
+.results-header h2 { color: #152642; font-family: Georgia, "Times New Roman", serif; font-size: 24px; font-weight: 500; }
+.score-card { border-radius: 8px; background: #152642; }
+.score-ring { border-radius: 50%; }
+.score-center { background: #152642; }
+.score-center span, .score-card p { color: #b8c6df; }
+.metric-card { min-height: 116px; border-radius: 8px; }
+.metric-card strong { color: #152642; }
+.metric-card.alert strong { color: #b24935; }
+
+.result-section, .category-section, .download-card { border-radius: 8px; }
+.section-heading h2 { color: #152642; }
+.filter-button { border-radius: 5px; }
+.filter-button.active { background: #3b5ccc; border-color: #3b5ccc; }
+.finding-card { border-radius: 6px; border-left-color: #3b5ccc; }
+.finding-card.missing { border-left-color: #b24935; }
+.state-badge.matched { background: #e8edfb; color: #2c49a5; }
+.state-badge.missing { background: #fbebe7; color: #914131; }
+.recommendation { background: #f0f3fb; color: #2d3d5a; }
+.bullet-card { border-radius: 6px; }
+.bullet-score strong { color: #152642; }
+.progress-fill { background: #3b5ccc; }
+
+.download-card { background: #152642; border-color: #152642; border-radius: 8px; }
+.download-card .eyebrow { color: #ffb45c; }
+.how-it-works { background: #152642; border-radius: 8px; }
+.how-it-works .eyebrow, .steps > div > span { color: #ffb45c; }
+.steps > div > span { color: #ffb45c; }
+
+@media (max-width: 640px) {
+  .site-header { padding-left: 18px; padding-right: 18px; }
+  .step-nav { grid-template-columns: 1fr; }
+  .step-nav button { border-right: 0; border-bottom: 1px solid var(--line); padding: 12px 18px; }
+  .step-nav button.active { box-shadow: inset 3px 0 0 #3b5ccc; }
+  .step-nav button small { display: inline; margin-left: 6px; }
+  .step-nav button > span:last-child { display: flex; align-items: baseline; justify-content: space-between; width: 100%; }
+  .step-actions { flex-direction: column; align-items: stretch; }
+  .step-actions > span { order: -1; text-align: left; }
+  .single-editor { padding: 18px; }
+  .editor-panel textarea { min-height: 280px; }
+}

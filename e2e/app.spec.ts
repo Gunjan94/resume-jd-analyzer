@@ -27,7 +27,9 @@ test("loads the sample and shows evidence-backed analysis", async ({ page }) => 
 
 test("re-analyzes edited text and downloads report and saved analysis", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: /Job description/ }).click();
   await page.getByLabel("Job description").fill("Solutions Engineer\nAbout the role\nJoin our team to help customers deliver reliable outcomes.\nRequired qualifications\n- Must have Kubernetes, Amazon Bedrock, RAG and Python.\nPreferred qualifications\n- Terraform is a plus.");
+  await page.getByRole("button", { name: "Continue to resume" }).click();
   await page.getByLabel("Resume", { exact: true }).fill("Built data services in Python for six customer teams. Deployed them with GitHub Actions across production, staging and development environments every week.");
   await page.getByRole("button", { name: "Analyze my fit" }).click();
 
@@ -56,11 +58,13 @@ test("re-analyzes edited text and downloads report and saved analysis", async ({
   const savedPath = resolve(outputDir, "rolefit-analysis.json");
   await saved.saveAs(savedPath);
   await page.locator('input[type="file"][accept=".json"]').setInputFiles(savedPath);
+  await page.getByRole("button", { name: /Resume/ }).first().click();
   await expect(page.getByLabel("Resume", { exact: true })).toHaveValue(/Python/);
 });
 
 test("extracts PDF, DOCX and TXT resumes locally", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: /Resume/ }).first().click();
   const input = page.locator('input[type="file"][accept*=".pdf"]');
 
   await input.setInputFiles("e2e/fixtures/sample-resume.pdf");
@@ -83,6 +87,7 @@ test("works at mobile width", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.locator(".score-center strong")).toHaveText(/\d+%/);
+  await page.getByRole("button", { name: /Resume/ }).first().click();
   await page.getByRole("button", { name: "Analyze my fit" }).click();
   await expect(page.locator(".score-center strong")).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

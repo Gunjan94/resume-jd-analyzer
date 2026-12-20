@@ -44,17 +44,17 @@ export function buildReportHtml(analysis: Analysis): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RoleFit — ${escapeHtml(analysis.jobTitle)}</title>
 <style>
-  :root { --ink:#17241e; --muted:#607067; --green:#176a4b; --line:#dce4de; --paper:#f4f7f4; --amber:#996116; }
+  :root { --ink:#17241e; --muted:#607067; --green:#3b5ccc; --line:#d9dfeb; --paper:#f5f7fb; --amber:#996116; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--paper); color:var(--ink); font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
   main { max-width:900px; margin:32px auto; padding:0 20px 48px; }
   section, article { background:#fff; border:1px solid var(--line); border-radius:14px; padding:20px; margin:14px 0; }
-  h1 { font-size:28px; line-height:1.2; margin:0 0 8px; letter-spacing:-.03em; }
+  h1 { font-size:28px; line-height:1.2; margin:0 0 8px; letter-spacing:-.02em; font-family:Georgia,"Times New Roman",serif; font-weight:500; }
   h2 { font-size:19px; margin:0 0 14px; }
   h3 { display:inline; font-size:16px; margin:0 8px 0 0; }
   h4 { margin:14px 0 4px; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
   .muted, .category, .note { color:var(--muted); }
-  .hero { background:#143f31; color:#fff; }
+  .hero { background:#152642; color:#fff; }
   .score { font-size:52px; font-weight:750; letter-spacing:-.05em; margin:8px 0; }
   .hero .note { color:#c4d8cd; }
   .badge, .state { display:inline-block; padding:3px 8px; border-radius:99px; font-size:11px; font-weight:650; }
