@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { analyze, importanceLabel, recommendation, type Analysis, type SkillFinding } from "./analyzer";
-import { ACCEPTED_EXTENSIONS, extractTextFromFile, MAX_FILE_BYTES } from "./extract";
+import { ACCEPTED_EXTENSIONS, extractTextFromFile, MAX_FILE_BYTES, MAX_TEXT_CHARS } from "./extract";
 import { downloadAnalysis, downloadReport, parseAnalysis } from "./report";
 import { SAMPLE_JOB, SAMPLE_RESUME } from "./sample";
 import "./styles.css";
@@ -21,8 +21,8 @@ function FindingCard({ finding }: { finding: SkillFinding }) {
         </span>
         <span className="badges">
           <span className={`badge ${finding.importance}`}>{importanceLabel(finding.importance)}</span>
-          <span className={`state-badge ${finding.state}`}>
-            {finding.state === "matched" ? "Evidence found" : "Not in resume"}
+          <span className={`state-badge ${finding.state === "matched" && finding.listedOnly ? "listed" : finding.state}`}>
+            {finding.state === "missing" ? "Not in resume" : finding.listedOnly ? "Listed in a skills list" : "Evidence found"}
           </span>
         </span>
       </summary>
@@ -80,6 +80,10 @@ export default function App() {
   const runAnalysis = () => {
     if (wordCount(jobDescription) < 20 || wordCount(resume) < 20) {
       setError("Add a fuller job description and resume, at least 20 words each.");
+      return;
+    }
+    if (jobDescription.length > MAX_TEXT_CHARS || resume.length > MAX_TEXT_CHARS) {
+      setError(`The job description and the resume must each be under ${MAX_TEXT_CHARS.toLocaleString("en-US")} characters. Paste only the relevant part.`);
       return;
     }
     setAnalysis(analyze(jobDescription, resume));
@@ -202,21 +206,21 @@ export default function App() {
           </div>
 
           <nav className="step-nav" aria-label="Comparison steps">
-            <button className={step === "job" ? "active" : ""} type="button" onClick={() => setStep("job")}>
+            <button className={step === "job" ? "active" : ""} aria-current={step === "job" ? "step" : undefined} type="button" onClick={() => setStep("job")}>
               <span className="step-number">01</span>
               <span>
                 <strong>Job description</strong>
                 <small>{wordCount(jobDescription)} words</small>
               </span>
             </button>
-            <button className={step === "resume" ? "active" : ""} type="button" onClick={() => setStep("resume")}>
+            <button className={step === "resume" ? "active" : ""} aria-current={step === "resume" ? "step" : undefined} type="button" onClick={() => setStep("resume")}>
               <span className="step-number">02</span>
               <span>
                 <strong>Resume</strong>
                 <small>{wordCount(resume)} words</small>
               </span>
             </button>
-            <button className={step === "results" ? "active" : ""} type="button" onClick={() => setStep("results")}>
+            <button className={step === "results" ? "active" : ""} aria-current={step === "results" ? "step" : undefined} type="button" onClick={() => setStep("results")}>
               <span className="step-number">03</span>
               <span>
                 <strong>Analysis</strong>
@@ -311,7 +315,11 @@ export default function App() {
               Reviewing the latest analysis. Use the steps above to change the job description or resume.
             </p>
           )}
-          {error && <p className="error-banner">{error}</p>}
+          {error && (
+            <p className="error-banner" role="alert">
+              {error}
+            </p>
+          )}
         </section>
 
         <section className="results" id="results">
@@ -345,7 +353,7 @@ export default function App() {
             <div className="score-card">
               <div
                 className="score-ring"
-                style={{ background: `conic-gradient(var(--green) ${analysis.score * 3.6}deg, #e4ebe5 0deg)` }}
+                style={{ background: `conic-gradient(var(--accent) ${analysis.score * 3.6}deg, #e4ebe5 0deg)` }}
               >
                 <div className="score-center">
                   <strong>{analysis.score}%</strong>
@@ -353,8 +361,8 @@ export default function App() {
                 </div>
               </div>
               <p>
-                {analysis.matchedWeight} of {analysis.totalWeight} weighted points. This measures the text, not your
-                ability.
+                {analysis.matchedWeight} of {analysis.totalWeight} weighted points. A skill found only in a skills list
+                counts half. This measures the text, not your ability.
               </p>
             </div>
             <div className="metric-grid">

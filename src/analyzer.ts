@@ -11,6 +11,8 @@ export interface SkillFinding {
   importance: Importance;
   weight: number;
   state: MatchState;
+  /** True when every resume line that mentions the skill is part of a skills list. */
+  listedOnly: boolean;
   jobEvidence: string[];
   resumeEvidence: string[];
 }
@@ -48,13 +50,31 @@ export interface Analysis {
 }
 
 const WEIGHTS: Record<Importance, number> = { required: 3, mentioned: 2, preferred: 1 };
+/** A skill that appears only in a skills list counts for half its weight. */
+const LISTED_ONLY_FACTOR = 0.5;
 
-const REQUIRED_PATTERN = /\b(required|must have|must-have|essential|minimum qualifications?|mandatory|proficien(?:t|cy)|strong experience)\b/i;
-const PREFERRED_PATTERN = /\b(preferred|nice to have|nice-to-have|desirable|bonus|plus|good to have|would be an advantage)\b/i;
-const REQUIRED_HEADING = /^(required|minimum|basic|must[- ]have|what you need|qualifications)/i;
-const PREFERRED_HEADING = /^(preferred|nice[- ]to[- ]have|bonus|good[- ]to[- ]have|desired)/i;
-const ACTION_VERBS = /\b(built|created|designed|delivered|developed|implemented|launched|led|migrated|reduced|increased|improved|automated|deployed|integrated|optimized|optimised|architected|scaled|resolved|owned|drove|saved|cut|grew|shipped|established)\b/i;
+const REQUIRED_PATTERN = /\b(required|must have|must-have|essential|minimum qualifications?|mandatory|proficien(?:t|cy)|strong experience)\b/gi;
+const PREFERRED_PATTERN = /\b(?:preferred|nice to have|nice-to-have|desirable|bonus|a plus|good to have|would be an advantage)\b|\(plus\)|\bplus[.)]*$/i;
+const REQUIRED_HEADING = /^(?:(?:required|minimum|basic|essential|mandatory|must[- ]have)(?: (?:qualifications?|requirements?|skills|experience))?|qualifications|requirements|what you(?:'ll| will)? need|what we(?:'re| are) looking for|who you are|you bring|you have)$/;
+const PREFERRED_HEADING = /^(?:(?:preferred|desired|desirable|bonus|nice[- ]to[- ]have|good[- ]to[- ]have)(?: (?:qualifications?|requirements?|skills|experience|points))?|extra credit)$/;
+const RESET_HEADING = /^(?:(?:key |main )?responsibilit(?:y|ies)|what you(?:'ll| will) do|the role|the team|about(?: .*)?|(?:our )?benefits(?: (?:and|&) perks)?|perks(?: (?:and|&) benefits)?|what we offer|why join us|what success looks like|overview)$/;
+const SKILLS_HEADING = /^(?:(?:technical|key|core|relevant) )?(?:skills|technologies|tech stack|tools(?: (?:and|&) technologies)?|competencies)$/;
+const RESUME_HEADING = /^(?:summary|profile|objective|(?:work |professional |relevant )?experience|employment(?: history)?|projects?|education|certifications?|certificates|achievements|awards|publications|languages|interests|references|volunteering)$/;
+const ACTION_WORDS = "built|created|designed|delivered|developed|implemented|launched|led|migrated|reduced|increased|improved|automated|deployed|integrated|optimized|optimised|architected|scaled|resolved|owned|drove|saved|cut|grew|shipped|established";
+const ACTION_VERBS = new RegExp(`\\b(?:${ACTION_WORDS})\\b`, "i");
+const ACTION_START = new RegExp(`^(?:${ACTION_WORDS})\\b`, "i");
 const METRIC_PATTERN = /(\d+(?:\.\d+)?\s*%|\$\s?\d+|\b\d+[x×]\b|\b\d+(?:,\d{3})+\b|\b\d+\s?(?:ms|seconds?|minutes?|hours?|days?|weeks?|months?|users?|customers?|requests?|transactions?|teams?|people|services?|countries|regions|engineers?)\b)/i;
+const NEGATOR = /^(?:no|not|never|without)$|n't$/;
+const NEGATION_WINDOW = 4;
+
+interface Line {
+  text: string;
+  bullet: boolean;
+}
+
+interface ResumeLine extends Line {
+  listed: boolean;
+}
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -62,19 +82,35 @@ function escapeRegex(value: string): string {
 
 function aliasPattern(alias: string): RegExp {
   const escaped = escapeRegex(alias).replace(/\s+/g, "\\s+");
-  return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, "i");
+  return new RegExp(`(?<![a-z0-9])${escaped}s?(?![a-z0-9])`, "gi");
 }
 
 const COMPILED = new Map<string, RegExp[]>();
 for (const skill of SKILLS) {
-  COMPILED.set(
-    skill.id,
-    skill.aliases.map((alias) => aliasPattern(alias)),
-  );
+  COMPILED.set(skill.id, [...skill.aliases.map((alias) => aliasPattern(alias)), ...(skill.patterns ?? [])]);
 }
 
-export function lineHasSkill(line: string, skill: Skill): boolean {
-  return (COMPILED.get(skill.id) ?? []).some((pattern) => pattern.test(line));
+/** True when a negating word sits within a few words before `index`, in the same sentence. */
+function negatedBefore(text: string, index: number): boolean {
+  const sentence = text.slice(0, index).split(/[.;!?]\s+/).pop() ?? "";
+  const words = sentence.toLowerCase().replace(/’/g, "'").split(/\s+/).filter(Boolean).slice(-NEGATION_WINDOW);
+  return words.some((word) => NEGATOR.test(word.replace(/^[("']+|[,:)"']+$/g, "")));
+}
+
+/** Index of the first mention of the skill in the line, or -1. */
+function skillIndex(line: string, skill: Skill, skipNegated: boolean): number {
+  let first = -1;
+  for (const pattern of COMPILED.get(skill.id) ?? []) {
+    for (const match of line.matchAll(pattern)) {
+      if (skipNegated && negatedBefore(line, match.index)) continue;
+      if (first < 0 || match.index < first) first = match.index;
+    }
+  }
+  return first;
+}
+
+export function lineHasSkill(line: string, skill: Skill, skipNegated = false): boolean {
+  return skillIndex(line, skill, skipNegated) >= 0;
 }
 
 export function cleanText(text: string): string {
@@ -87,54 +123,98 @@ export function cleanText(text: string): string {
     .trim();
 }
 
-export function splitLines(text: string): string[] {
+function parseLines(text: string): Line[] {
   return cleanText(text)
     .split("\n")
-    .map((line) => line.replace(/^[•*\-\u2013\u2014]\s*/, "").trim())
-    .filter((line) => line.length > 1);
+    .map((raw) => {
+      const trimmed = raw.trim();
+      const stripped = trimmed.replace(/^[•*\-\u2013\u2014]\s*/, "");
+      return { text: stripped.replace(/\s+/g, " ").trim(), bullet: stripped !== trimmed };
+    })
+    .filter((line) => line.text.length > 1);
 }
 
-function snippet(line: string, max = 320): string {
-  const oneLine = line.replace(/\s+/g, " ").trim();
-  return oneLine.length > max ? `${oneLine.slice(0, max - 1)}…` : oneLine;
+export function splitLines(text: string): string[] {
+  return parseLines(text).map((line) => line.text);
 }
 
-function jobTitle(lines: string[]): string {
-  const candidate = lines.find((line) => line.length >= 3 && line.length <= 140 && !line.includes("@"));
+/** Shortens a long line to a window around the matched skill. */
+function snippet(line: string, at: number, max = 320): string {
+  if (line.length <= max) return line;
+  const start = Math.max(0, Math.min(at - Math.floor(max / 2), line.length - max));
+  const end = Math.min(line.length, start + max);
+  return `${start > 0 ? "…" : ""}${line.slice(start, end).trim()}${end < line.length ? "…" : ""}`;
+}
+
+/** The lower-case label of a heading line, or null for body text and bullets. */
+function headingLabel(line: Line): string | null {
+  if (line.bullet) return null;
+  const inline = /^([^:]{1,50}):(?:\s|$)/.exec(line.text);
+  if (!inline && /[.!?;,]$/.test(line.text)) return null;
+  const label = inline ? inline[1] : line.text;
+  if (label.split(" ").length > 8) return null;
+  return label.toLowerCase().replace(/’/g, "'").trim();
+}
+
+function looksLikeSkillList(text: string): boolean {
+  const items = text.replace(/^[^:]{1,30}:\s*/, "").split(/\s*[,;|•·]\s*/).filter(Boolean);
+  return items.length >= 3 && items.every((item) => item.split(" ").length <= 4) && !ACTION_VERBS.test(text);
+}
+
+function markSkillLists(lines: Line[]): ResumeLine[] {
+  let inSkills = false;
+  return lines.map((line) => {
+    const label = headingLabel(line);
+    if (label !== null && SKILLS_HEADING.test(label)) inSkills = true;
+    else if (label !== null && RESUME_HEADING.test(label)) inSkills = false;
+    return { ...line, listed: (inSkills && !ACTION_VERBS.test(line.text)) || looksLikeSkillList(line.text) };
+  });
+}
+
+function jobTitle(lines: Line[]): string {
+  const candidate = lines
+    .map((line) => line.text)
+    .find((line) => line.length >= 3 && line.length <= 140 && !line.includes("@"));
   return candidate ?? "Target role";
 }
 
-function importanceForLines(lines: string[]): Map<string, { importance: Importance; evidence: string[] }> {
+function importanceForLines(lines: Line[]): Map<string, { importance: Importance; evidence: string[] }> {
   const result = new Map<string, { importance: Importance; evidence: string[] }>();
   let section: "required" | "preferred" | null = null;
   for (const line of lines) {
-    if (line.length < 100) {
-      if (REQUIRED_HEADING.test(line) && !PREFERRED_HEADING.test(line)) section = "required";
-      else if (PREFERRED_HEADING.test(line)) section = "preferred";
+    const label = headingLabel(line);
+    if (label !== null) {
+      if (PREFERRED_HEADING.test(label)) section = "preferred";
+      else if (REQUIRED_HEADING.test(label)) section = "required";
+      else if (RESET_HEADING.test(label)) section = null;
     }
+    // A required cue wins over a preferred cue. "Not required" makes a skill preferred, not required.
+    const requiredCues = [...line.text.matchAll(REQUIRED_PATTERN)];
+    const requiredCue = requiredCues.some((cue) => !negatedBefore(line.text, cue.index));
     let importance: Importance = section ?? "mentioned";
-    if (PREFERRED_PATTERN.test(line)) importance = "preferred";
-    else if (REQUIRED_PATTERN.test(line)) importance = "required";
+    if (requiredCue) importance = "required";
+    else if (PREFERRED_PATTERN.test(line.text) || requiredCues.length) importance = "preferred";
 
     for (const skill of SKILLS) {
-      if (!lineHasSkill(line, skill)) continue;
+      const at = skillIndex(line.text, skill, false);
+      if (at < 0) continue;
+      const text = snippet(line.text, at);
       const existing = result.get(skill.id);
       if (existing) {
         if (WEIGHTS[importance] > WEIGHTS[existing.importance]) existing.importance = importance;
-        if (existing.evidence.length < 3 && !existing.evidence.includes(snippet(line))) {
-          existing.evidence.push(snippet(line));
-        }
+        if (existing.evidence.length < 3 && !existing.evidence.includes(text)) existing.evidence.push(text);
       } else {
-        result.set(skill.id, { importance, evidence: [snippet(line)] });
+        result.set(skill.id, { importance, evidence: [text] });
       }
     }
   }
   return result;
 }
 
-function bulletReviews(lines: string[]): BulletReview[] {
+function bulletReviews(lines: Line[]): BulletReview[] {
   return lines
-    .filter((line) => line.length >= 35 && line.length <= 500)
+    .filter((line) => (line.bullet || ACTION_START.test(line.text)) && line.text.length >= 35 && line.text.length <= 500)
+    .map((line) => line.text)
     .slice(0, 12)
     .map((line) => {
       const feedback: string[] = [];
@@ -151,27 +231,35 @@ function bulletReviews(lines: string[]): BulletReview[] {
     });
 }
 
-export function analyze(jobDescription: string, resume: string, generatedAt = new Date()): Analysis {
-  const jobLines = splitLines(jobDescription);
-  const resumeLines = splitLines(resume);
-  const jobMatches = importanceForLines(jobLines);
-
-  const resumeMatches = new Map<string, string[]>();
-  for (const skill of SKILLS) {
-    const evidence: string[] = [];
-    for (const line of resumeLines) {
-      if (lineHasSkill(line, skill) && !evidence.includes(snippet(line)) && evidence.length < 3) {
-        evidence.push(snippet(line));
-      }
-    }
-    if (evidence.length) resumeMatches.set(skill.id, evidence);
+function resumeEvidenceFor(skill: Skill, lines: ResumeLine[]): { evidence: string[]; listedOnly: boolean } | null {
+  const hits: { text: string; listed: boolean }[] = [];
+  for (const line of lines) {
+    const at = skillIndex(line.text, skill, true);
+    if (at < 0) continue;
+    const text = snippet(line.text, at);
+    if (!hits.some((hit) => hit.text === text)) hits.push({ text, listed: line.listed });
   }
+  if (!hits.length) return null;
+  // Show lines from experience before lines from a skills list.
+  const ordered = [...hits.filter((hit) => !hit.listed), ...hits.filter((hit) => hit.listed)];
+  return { evidence: ordered.slice(0, 3).map((hit) => hit.text), listedOnly: hits.every((hit) => hit.listed) };
+}
+
+function credit(finding: SkillFinding): number {
+  if (finding.state !== "matched") return 0;
+  return finding.listedOnly ? finding.weight * LISTED_ONLY_FACTOR : finding.weight;
+}
+
+export function analyze(jobDescription: string, resume: string, generatedAt = new Date()): Analysis {
+  const jobLines = parseLines(jobDescription);
+  const resumeLines = markSkillLists(parseLines(resume));
+  const jobMatches = importanceForLines(jobLines);
 
   const findings: SkillFinding[] = [];
   for (const skill of SKILLS) {
     const job = jobMatches.get(skill.id);
     if (!job) continue;
-    const resumeEvidence = resumeMatches.get(skill.id) ?? [];
+    const resumeMatch = resumeEvidenceFor(skill, resumeLines);
     findings.push({
       id: skill.id,
       name: skill.name,
@@ -179,9 +267,10 @@ export function analyze(jobDescription: string, resume: string, generatedAt = ne
       aliases: skill.aliases,
       importance: job.importance,
       weight: WEIGHTS[job.importance],
-      state: resumeEvidence.length ? "matched" : "missing",
+      state: resumeMatch ? "matched" : "missing",
+      listedOnly: resumeMatch?.listedOnly ?? false,
       jobEvidence: job.evidence,
-      resumeEvidence,
+      resumeEvidence: resumeMatch?.evidence ?? [],
     });
   }
 
@@ -192,11 +281,11 @@ export function analyze(jobDescription: string, resume: string, generatedAt = ne
   });
 
   const totalWeight = findings.reduce((sum, finding) => sum + finding.weight, 0);
-  const matchedWeight = findings.reduce((sum, finding) => sum + (finding.state === "matched" ? finding.weight : 0), 0);
+  const matchedWeight = findings.reduce((sum, finding) => sum + credit(finding), 0);
   const categories = CATEGORIES.map((category) => {
     const inCategory = findings.filter((finding) => finding.category === category);
     const total = inCategory.reduce((sum, finding) => sum + finding.weight, 0);
-    const matched = inCategory.reduce((sum, finding) => sum + (finding.state === "matched" ? finding.weight : 0), 0);
+    const matched = inCategory.reduce((sum, finding) => sum + credit(finding), 0);
     return {
       category,
       totalWeight: total,
@@ -228,6 +317,9 @@ export function analyze(jobDescription: string, resume: string, generatedAt = ne
 }
 
 export function recommendation(finding: SkillFinding): string {
+  if (finding.state === "matched" && finding.listedOnly) {
+    return `${finding.name} appears only in a skills list, so it counts at half weight. Add a bullet that shows real work with it and the result.`;
+  }
   if (finding.state === "matched") {
     return `Keep the ${finding.name} evidence easy to find. Lead with what you built and the result.`;
   }
