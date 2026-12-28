@@ -10,8 +10,10 @@ export interface Skill {
   id: string;
   name: string;
   category: SkillCategory;
+  /** Case-insensitive phrases. A trailing plural "s" is accepted. */
   aliases: string[];
-  related?: string[];
+  /** Case-sensitive patterns for names that are also ordinary words. Must use the g flag. */
+  patterns?: RegExp[];
 }
 
 export const CATEGORIES: SkillCategory[] = [
@@ -26,7 +28,7 @@ export const CATEGORIES: SkillCategory[] = [
 export const SKILLS: Skill[] = [
   // Cloud & Infrastructure
   { id: "aws", name: "AWS", category: "Cloud & Infrastructure", aliases: ["aws", "amazon web services"] },
-  { id: "lambda", name: "AWS Lambda", category: "Cloud & Infrastructure", aliases: ["aws lambda", "lambda"] },
+  { id: "lambda", name: "AWS Lambda", category: "Cloud & Infrastructure", aliases: ["aws lambda"], patterns: [/(?<![A-Za-z0-9])Lambda(?![A-Za-z0-9])(?!\s+(?:[Ee]xpression|[Cc]alculus|EXPRESSION|CALCULUS))/g] },
   { id: "s3", name: "Amazon S3", category: "Cloud & Infrastructure", aliases: ["amazon s3", "s3"] },
   { id: "ec2", name: "Amazon EC2", category: "Cloud & Infrastructure", aliases: ["amazon ec2", "ec2"] },
   { id: "dynamodb", name: "DynamoDB", category: "Cloud & Infrastructure", aliases: ["dynamodb", "dynamo db"] },
@@ -51,7 +53,7 @@ export const SKILLS: Skill[] = [
   { id: "vpc", name: "VPC networking", category: "Cloud & Infrastructure", aliases: ["amazon vpc", "vpc", "virtual private cloud"] },
   { id: "route53", name: "Route 53", category: "Cloud & Infrastructure", aliases: ["route 53", "route53"] },
   { id: "serverless", name: "Serverless", category: "Cloud & Infrastructure", aliases: ["serverless", "serverless architecture"] },
-  { id: "containers", name: "Containers", category: "Cloud & Infrastructure", aliases: ["containers", "containerisation", "containerization"] },
+  { id: "containers", name: "Containers", category: "Cloud & Infrastructure", aliases: ["container", "containerisation", "containerization"] },
   { id: "docker", name: "Docker", category: "Cloud & Infrastructure", aliases: ["docker"] },
   { id: "kubernetes", name: "Kubernetes", category: "Cloud & Infrastructure", aliases: ["kubernetes", "k8s"] },
   { id: "terraform", name: "Terraform", category: "Cloud & Infrastructure", aliases: ["terraform"] },
@@ -80,19 +82,19 @@ export const SKILLS: Skill[] = [
   { id: "typescript", name: "TypeScript", category: "Engineering", aliases: ["typescript"] },
   { id: "javascript", name: "JavaScript", category: "Engineering", aliases: ["javascript", "java script", "es6"] },
   { id: "java", name: "Java", category: "Engineering", aliases: ["java", "java 8", "java 11", "java 17"] },
-  { id: "go", name: "Go", category: "Engineering", aliases: ["golang", "go programming", "go language"] },
+  { id: "go", name: "Go", category: "Engineering", aliases: ["golang", "go programming", "go language"], patterns: [/(?<![A-Za-z0-9])Go(?![A-Za-z0-9])(?!-(?:to|getter|live)\b)(?!\s+(?:to|beyond|ahead|live|through)\b)(?!\s+for\s+it\b)/g] },
   { id: "csharp", name: "C# / .NET", category: "Engineering", aliases: ["c#", ".net", "dotnet", "asp.net"] },
   { id: "cpp", name: "C++", category: "Engineering", aliases: ["c++", "cpp"] },
-  { id: "react", name: "React", category: "Engineering", aliases: ["react", "react.js", "reactjs"] },
+  { id: "react", name: "React", category: "Engineering", aliases: ["react.js", "reactjs", "react app", "react component"], patterns: [/(?<![A-Za-z0-9])React(?![A-Za-z0-9])(?!\s+to\b)/g] },
   { id: "nodejs", name: "Node.js", category: "Engineering", aliases: ["node.js", "nodejs", "node js"] },
-  { id: "rest", name: "REST APIs", category: "Engineering", aliases: ["rest api", "rest apis", "restful", "rest"] },
+  { id: "rest", name: "REST APIs", category: "Engineering", aliases: ["rest api", "restful"], patterns: [/(?<![A-Za-z0-9])REST(?![A-Za-z0-9])/g] },
   { id: "graphql", name: "GraphQL", category: "Engineering", aliases: ["graphql"] },
   { id: "grpc", name: "gRPC", category: "Engineering", aliases: ["grpc"] },
-  { id: "microservices", name: "Microservices", category: "Engineering", aliases: ["microservices", "micro services", "microservice architecture"] },
+  { id: "microservices", name: "Microservices", category: "Engineering", aliases: ["microservice", "micro service", "microservice architecture"] },
   { id: "eventdriven", name: "Event-driven architecture", category: "Engineering", aliases: ["event-driven", "event driven", "event-driven architecture", "event sourcing"] },
   { id: "distributed", name: "Distributed systems", category: "Engineering", aliases: ["distributed systems", "distributed system", "distributed computing"] },
   { id: "git", name: "Git", category: "Engineering", aliases: ["git", "github", "gitlab", "bitbucket"] },
-  { id: "testing", name: "Automated testing", category: "Engineering", aliases: ["unit testing", "integration testing", "automated testing", "test automation", "pytest", "junit"] },
+  { id: "testing", name: "Automated testing", category: "Engineering", aliases: ["unit testing", "unit test", "integration testing", "automated testing", "test automation", "pytest", "junit"] },
   { id: "cicd", name: "CI/CD", category: "Engineering", aliases: ["ci/cd", "cicd", "continuous integration", "continuous delivery", "continuous deployment", "jenkins", "github actions"] },
   { id: "iac", name: "Infrastructure as Code", category: "Engineering", aliases: ["infrastructure as code", "iac", "infrastructure-as-code"] },
   { id: "code-review", name: "Code review", category: "Engineering", aliases: ["code review", "code reviews", "peer review"] },
@@ -122,7 +124,7 @@ export const SKILLS: Skill[] = [
   { id: "stakeholders", name: "Stakeholder management", category: "Architecture & Delivery", aliases: ["stakeholder management", "stakeholder", "stakeholders", "executive communication", "executive presentation"] },
   { id: "roadmaps", name: "Technical roadmaps", category: "Architecture & Delivery", aliases: ["technical roadmap", "roadmap", "roadmaps", "delivery plan", "implementation plan"] },
   { id: "estimation", name: "Estimation and trade-offs", category: "Architecture & Delivery", aliases: ["estimation", "trade-offs", "trade offs", "technical trade-offs", "cost benefit analysis"] },
-  { id: "agile", name: "Agile delivery", category: "Architecture & Delivery", aliases: ["agile", "scrum", "kanban", "sprint planning", "safe"] },
+  { id: "agile", name: "Agile delivery", category: "Architecture & Delivery", aliases: ["agile", "scrum", "kanban", "scaled agile", "sprint planning"], patterns: [/(?<![A-Za-z0-9])SAFe(?![A-Za-z0-9])/g] },
   { id: "projectmanagement", name: "Project delivery", category: "Architecture & Delivery", aliases: ["project management", "programme management", "program management", "project delivery", "delivery management"] },
 
   // Customer & Leadership

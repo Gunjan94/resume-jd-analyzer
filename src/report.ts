@@ -1,4 +1,5 @@
-import { importanceLabel, recommendation, type Analysis, type SkillFinding } from "./analyzer";
+import { MAX_TEXT_CHARS, TOO_MUCH_TEXT } from "./extract";
+import { analyze, importanceLabel, recommendation, type Analysis, type SkillFinding } from "./analyzer";
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
@@ -9,12 +10,17 @@ function evidence(items: string[]): string {
   return `<ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
 }
 
+function stateLabel(finding: SkillFinding): string {
+  if (finding.state === "missing") return "Not in resume";
+  return finding.listedOnly ? "Listed in a skills list (half weight)" : "Evidence found";
+}
+
 function findingSection(finding: SkillFinding): string {
   return `<article class="finding ${finding.state}">
     <div class="finding-head">
       <h3>${escapeHtml(finding.name)}</h3>
       <span class="badge ${finding.importance}">${importanceLabel(finding.importance)}</span>
-      <span class="state">${finding.state === "matched" ? "Evidence found" : "Not in resume"}</span>
+      <span class="state">${stateLabel(finding)}</span>
     </div>
     <p class="category">${escapeHtml(finding.category)}</p>
     <h4>Job description</h4>${evidence(finding.jobEvidence)}
@@ -42,9 +48,10 @@ export function buildReportHtml(analysis: Analysis): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>RoleFit — ${escapeHtml(analysis.jobTitle)}</title>
 <style>
-  :root { --ink:#17241e; --muted:#607067; --green:#3b5ccc; --line:#d9dfeb; --paper:#f5f7fb; --amber:#996116; }
+  :root { --ink:#17241e; --muted:#607067; --accent:#3b5ccc; --line:#d9dfeb; --paper:#f5f7fb; --amber:#996116; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--paper); color:var(--ink); font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
   main { max-width:900px; margin:32px auto; padding:0 20px 48px; }
@@ -63,7 +70,7 @@ export function buildReportHtml(analysis: Analysis): string {
   .badge.mentioned { background:#edf0f2; color:#43515a; }
   .state { background:#f1f4f1; color:var(--muted); margin-left:5px; }
   .missing { border-left:4px solid #b44b38; }
-  .matched { border-left:4px solid var(--green); }
+  .matched { border-left:4px solid var(--accent); }
   .finding-head { display:flex; align-items:center; flex-wrap:wrap; gap:4px; }
   li { margin:5px 0; }
   .recommendation { background:#f4f7f4; padding:10px 12px; border-radius:8px; }
@@ -86,7 +93,7 @@ export function buildReportHtml(analysis: Analysis): string {
 <section class="hero">
   <div>Weighted keyword coverage</div>
   <div class="score">${analysis.score}%</div>
-  <div class="note">${analysis.matchedWeight} of ${analysis.totalWeight} weighted points covered. Required skills weigh 3, other skills 2, preferred skills 1.</div>
+  <div class="note">${analysis.matchedWeight} of ${analysis.totalWeight} weighted points covered. Required skills weigh 3, other skills 2, preferred skills 1. A skill found only in a skills list counts at half weight.</div>
 </section>
 <section class="stats">
   <div class="stat"><span class="note">Matched skills</span><b>${analysis.matchedCount} / ${analysis.totalSkills}</b></div>
@@ -133,7 +140,7 @@ export function downloadReport(analysis: Analysis): void {
 export function downloadAnalysis(jobDescription: string, resume: string, analysis: Analysis): void {
   const payload = {
     type: "rolefit-analysis",
-    version: 1,
+    version: SAVED_VERSION,
     jobDescription,
     resume,
     analysis,
@@ -147,6 +154,13 @@ export interface SavedAnalysis {
   analysis: Analysis;
 }
 
+const SAVED_VERSION = 1;
+const NOT_ROLEFIT = "Choose an analysis file downloaded from RoleFit.";
+
+/**
+ * Reads a saved file. Only the two texts and the date are used; the analysis is
+ * recomputed, so a hand-edited file cannot put its own values into the UI or report.
+ */
 export function parseAnalysis(text: string): SavedAnalysis {
   let data: unknown;
   try {
@@ -154,17 +168,26 @@ export function parseAnalysis(text: string): SavedAnalysis {
   } catch {
     throw new Error("This file is not valid JSON.");
   }
-  const root = data as { type?: string; jobDescription?: string; resume?: string; analysis?: Analysis };
+  const root = data as { type?: string; version?: number; jobDescription?: string; resume?: string; analysis?: { generatedAt?: unknown } };
+  if (root?.type !== "rolefit-analysis") throw new Error(NOT_ROLEFIT);
+  if (root.version !== SAVED_VERSION) {
+    throw new Error("This analysis was saved by a different version of RoleFit and cannot be opened.");
+  }
+  const generatedAt = root.analysis?.generatedAt;
   if (
-    root?.type !== "rolefit-analysis" ||
     typeof root.jobDescription !== "string" ||
     typeof root.resume !== "string" ||
-    !root.analysis ||
-    !Array.isArray(root.analysis.findings)
+    typeof generatedAt !== "string" ||
+    Number.isNaN(Date.parse(generatedAt))
   ) {
-    throw new Error("Choose an analysis file downloaded from RoleFit.");
+    throw new Error(NOT_ROLEFIT);
   }
-  return { jobDescription: root.jobDescription, resume: root.resume, analysis: root.analysis };
+  if (root.jobDescription.length > MAX_TEXT_CHARS || root.resume.length > MAX_TEXT_CHARS) throw new Error(TOO_MUCH_TEXT);
+  return {
+    jobDescription: root.jobDescription,
+    resume: root.resume,
+    analysis: analyze(root.jobDescription, root.resume, new Date(generatedAt)),
+  };
 }
 
 function slug(value: string): string {
