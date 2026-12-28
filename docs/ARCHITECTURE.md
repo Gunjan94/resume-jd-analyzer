@@ -28,11 +28,13 @@ There is no application server, account system, database or third-party runtime 
 
 ## Scoring
 
-Required skills weigh 3, skills mentioned outside those sections weigh 2, and preferred skills weigh 1. The score is:
+Required skills weigh 3, skills mentioned outside those sections weigh 2, and preferred skills weigh 1. A skill whose only resume evidence is a skills list counts for half its weight. The score is:
 
 ```text
-100 × sum(weight of skills with resume evidence) / sum(weight of all skills in the job description)
+100 × sum(credit of skills with resume evidence) / sum(weight of all skills in the job description)
 ```
+
+where credit is the full weight, or half the weight for a skill found only in a skills list.
 
 The formula and evidence are visible in the UI and report. A missing skill is a prompt to check experience, not proof that a candidate is unsuitable.
 
@@ -45,36 +47,6 @@ The formula and evidence are visible in the UI and report. A missing skill is a 
 | DOCX parsing | Mammoth in the browser | Extracts text without sending a resume to a server. |
 | Matching | Alias patterns and a versioned taxonomy | Every result is explainable and testable. |
 | Scoring | Transparent weighted coverage | A reviewer can reproduce the result by hand. |
-| Saved work | HTML and JSON downloads | The user controls their data and can reopen it without an account. |
+| Saved work | HTML and JSON downloads | The user controls their data and can reopen it without an account. Opening a JSON file recomputes the analysis from the saved texts, so the stored result is never trusted. |
+| Content security policy | A meta CSP in the app and in the downloaded report | The app needs only its own scripts and PDF worker. The report needs no scripts at all. |
 | AI rewriting | Not included in the first version | Generated claims are a correctness and integrity risk for a resume. |
-
-## Optional AWS path
-
-A deployed AWS version would use S3 and CloudFront for the static site, with an optional API Gateway and Lambda endpoint for Amazon Bedrock. That path has not been built or deployed.
-
-The AI boundary is deliberately narrow:
-
-1. The deterministic analyzer computes matches, gaps and evidence.
-2. The model receives only the minimum text needed for a rewriting suggestion.
-3. Suggestions must cite an existing resume line.
-4. The UI must show the original line beside every suggestion.
-5. The user accepts or rejects each suggestion.
-6. No new skill or metric is allowed unless it appears in the user's source text.
-
-A future deployment must add explicit retention controls, encryption, access logs with redaction, request limits and a delete policy before it is used with real resumes.
-
-## Adapting it for a team
-
-- The taxonomy is data. A team can add its own skills and aliases through a pull request.
-- Every analysis exposes its inputs and score, so a recruiter or hiring manager can challenge it.
-- The same analyzer can run in a Lambda for a batch workflow, but batch storage of resumes requires a separate privacy review.
-- Evaluation should include a labelled set of real job and resume pairs, false-positive and false-negative rates by skill, and reviewer agreement. None of that exists yet.
-
-## Roadmap
-
-| Step | Done when |
-|---|---|
-| 1. Local analyzer | File extraction, evidence, scoring and downloads work in the browser. Done. |
-| 2. Static hosting | A personal AWS CDK stack deploys the static build with no Amazon account or credentials. Not started. |
-| 3. Evaluation corpus | Precision and recall by skill are measured on an agreed labelled set, with failures documented. Not started. |
-| 4. Optional AI suggestions | Suggestions cite source lines, preserve all facts, and pass human review. Not started. |

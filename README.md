@@ -27,8 +27,8 @@ Open the local URL printed by Vite. Sample data is loaded so the analysis is vis
 
 - Extracts text from PDF, DOCX, TXT and Markdown resumes in the browser.
 - Detects required, preferred and mentioned skills using a transparent keyword taxonomy.
-- Shows the exact job and resume lines behind every match or gap.
-- Calculates weighted keyword coverage: required skills weigh 3, other skills 2 and preferred skills 1.
+- Shows up to three job lines and three resume lines behind each match or gap.
+- Calculates weighted keyword coverage: required skills weigh 3, other skills 2 and preferred skills 1. A skill found only in a skills list counts at half weight and is labelled.
 - Reviews resume bullets for action verbs, measurable outcomes and length.
 - Downloads a self-contained HTML report and a JSON analysis that can be loaded again.
 
@@ -43,26 +43,28 @@ resume / file ───┘          │                       │
                             └─ categories ──────────┘
 ```
 
-The first version is intentionally deterministic and explainable. Every finding can be traced to a line in the input. A future AI tailoring service, if added, would be optional and would not be allowed to change evidence or add skills.
+The first version is intentionally deterministic and explainable. Every finding can be traced to a line in the input.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for decisions and the optional AWS path.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for decisions.
 
 ## Verify it
 
 ```
-npm run lint
+npm run typecheck
 npm test
 npm run build
 npx playwright install chromium
 npm run test:e2e
 ```
 
-The unit tests cover matching, weighting, empty inputs, bullet feedback and report safety. Playwright covers editing and re-analyzing, downloading and reopening the report, saving and reloading an analysis, PDF/DOCX/TXT extraction, and mobile layout.
+The unit tests cover matching, negation, job-description sections, skills lists, weighting, empty inputs, bullet feedback, file-size limits, saved-file handling and report safety. Playwright runs against the production build (`npm run build` then `npm run preview`) and covers editing and re-analyzing, downloading and reopening the report, saving and reloading an analysis, a tampered saved file, PDF/DOCX/TXT extraction, oversized files, and mobile layout.
 
 ## Current limits
 
 - Keyword and alias matching, not semantic understanding.
 - Section detection is heuristic. Unusual job-description layouts may be misclassified.
+- Negation is a four-word window ("no experience with X"). Years of experience are not compared.
+- Text is capped at 300,000 characters and PDFs at 30 pages.
 - Scanned PDFs without a text layer are not supported; paste the text instead.
 - Bullet scores are writing prompts, not quality judgments.
 - No AI rewriting, semantic fit scoring or interview prediction.
@@ -73,8 +75,9 @@ See [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 - No third-party scripts, remote fonts, cookies or analytics.
 - No file or text leaves the browser.
-- Downloaded reports contain no scripts.
-- Dependency installation uses the public npm registry, not a corporate registry.
+- Downloaded reports contain no scripts, and carry a content security policy that blocks them.
+- The app page has its own content security policy that allows only its own scripts and PDF worker.
+- Opening a saved analysis recomputes the result from the saved text, so an edited file cannot inject content.
 
 ## Licence
 

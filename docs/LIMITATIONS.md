@@ -8,7 +8,11 @@ RoleFit is a text comparison tool. It does not know whether a person can do a jo
 - A keyword can appear in a different context. "Migration" in a resume does not necessarily mean cloud migration.
 - A skill that is absent from the resume may exist in practice but be described with different words.
 - A skill that is present may be copied from a project description rather than the person's own work.
-- Required, preferred and mentioned classifications depend on headings and phrases. Non-standard layouts may be wrong.
+- Required, preferred and mentioned classifications depend on headings and phrases. Non-standard layouts may be wrong. A heading is recognised only when it is short, has no bullet and matches a known title such as "Required qualifications" or "Responsibilities". Lines under an unknown heading keep the previous section.
+- Negation is a short window. A resume skill is ignored when "no", "not", "never", "without" or "n't" appears within four words before it in the same sentence. Other wording, such as "lack of Docker" or "unable to use Docker", still counts as a match. The same check stops "Kubernetes is not required" from making Kubernetes required. A phrase like "no downtime on Kubernetes" is wrongly treated as negated.
+- Years of experience are not read. "10+ years of Python" in the job description is met by a resume that mentions Python for one year.
+- A skill that appears only in a skills list (a SKILLS section, or a line of three or more short comma-separated items) counts at half weight and is labelled. The list detection is a heuristic and can be wrong either way.
+- Names that are also ordinary words are matched only in their usual form: "Go", "React", "Lambda", "REST" and "SAFe" with that capitalisation. A resume written as "golang" or "go" in lower case is matched only through the longer aliases, such as "golang".
 
 ## Files
 
@@ -16,6 +20,8 @@ RoleFit is a text comparison tool. It does not know whether a person can do a jo
 - Multi-column PDFs and tables can produce text in an unexpected order.
 - DOCX extraction reads text, not images, text boxes or comments.
 - The 8 MB file limit is a browser-safety guard, not a document standard.
+- Extracted text is capped at 300,000 characters, PDFs at 30 pages, and a DOCX whose XML parts add up to more than 5 MB is refused. The DOCX check reads sizes from the file header, so a file with falsified sizes can pass it. The cap protects the person using the page, not a shared server.
+- A pasted job description or resume over 300,000 characters is refused.
 
 ## Writing review
 
@@ -33,5 +39,6 @@ RoleFit is a text comparison tool. It does not know whether a person can do a jo
 
 - No AI rewriting, semantic matching, interview prediction, job-board integration or applicant tracking system integration.
 - No cloud deployment, accounts, sharing or server-side saved history.
+- Evidence shows up to three lines per skill, centred on the match for long lines.
 - No formal accessibility audit yet. The UI has labels, keyboard controls and a responsive layout, but needs an independent accessibility review.
 - No real-world evaluation corpus. Precision and recall are not measured.
