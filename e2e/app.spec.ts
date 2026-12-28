@@ -7,6 +7,9 @@ const outputDir = process.env.ROLEFIT_SCREENSHOTS ?? "test-results";
 test("loads the sample and shows evidence-backed analysis", async ({ page }) => {
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") pageErrors.push(message.text());
+  });
   await page.goto("/");
 
   await expect(page.getByRole("heading", { name: "Show the evidence. Close the real gaps." })).toBeVisible();
@@ -81,6 +84,71 @@ test("extracts PDF, DOCX and TXT resumes locally", async ({ page }) => {
   });
   await expect(page.getByLabel("Resume", { exact: true })).toHaveValue("Built a Python service used by 200 customers.");
   await expect(page.locator(".error-banner")).toHaveCount(0);
+});
+
+test("rejects oversized files quickly with a readable alert", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Resume/ }).first().click();
+  const input = page.locator('input[type="file"][accept*=".pdf"]');
+  const alert = page.getByRole("alert");
+
+  const started = Date.now();
+  await input.setInputFiles("e2e/fixtures/oversized-xml.docx");
+  await expect(alert).toContainText("far more document data than a normal resume");
+  expect(Date.now() - started).toBeLessThan(3000);
+
+  await input.setInputFiles({
+    name: "long.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Built a service used by 20 customers. ".repeat(10_000)),
+  });
+  await expect(alert).toContainText("too much text");
+
+  const pages = Array.from({ length: 31 }, (_, index) => `${index + 3} 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj`);
+  const kids = pages.map((_, index) => `${index + 3} 0 R`).join(" ");
+  const pdf = `%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[${kids}]/Count 31>>endobj\n${pages.join("\n")}\ntrailer<</Root 1 0 R/Size 34>>\n%%EOF`;
+  await input.setInputFiles({ name: "long.pdf", mimeType: "application/pdf", buffer: Buffer.from(pdf) });
+  await expect(alert).toContainText("That PDF has 31 pages");
+});
+
+test("opens a tampered saved analysis safely", async ({ page }) => {
+  const dialogs: string[] = [];
+  page.on("dialog", async (dialog) => {
+    dialogs.push(dialog.message());
+    await dialog.dismiss();
+  });
+  await page.goto("/");
+  const hostile = "<img src=x onerror=alert(1)>";
+  const saved = {
+    type: "rolefit-analysis",
+    version: 1,
+    jobDescription: "Required: Python",
+    resume: "Built a Python service used by 200 customers every week.",
+    analysis: { generatedAt: "2026-01-02T03:04:05.000Z", score: hostile, findings: [{ id: "python", importance: hostile }] },
+  };
+  await page.locator('input[type="file"][accept=".json"]').setInputFiles({
+    name: "tampered.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(saved)),
+  });
+  await expect(page.locator(".score-center strong")).toHaveText("100%");
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download report" }).first().click();
+  const reportPath = resolve(outputDir, "tampered-report.html");
+  await (await download).saveAs(reportPath);
+  const html = await readFile(reportPath, "utf-8");
+  expect(html).not.toContain("<img");
+  expect(html).toContain("Content-Security-Policy");
+
+  const reportPage = await page.context().newPage();
+  reportPage.on("dialog", async (dialog) => {
+    dialogs.push(dialog.message());
+    await dialog.dismiss();
+  });
+  await reportPage.goto(`file://${reportPath}`);
+  await expect(reportPage.getByRole("heading", { name: "Required: Python" })).toBeVisible();
+  expect(dialogs).toEqual([]);
 });
 
 test("works at mobile width", async ({ page }) => {
