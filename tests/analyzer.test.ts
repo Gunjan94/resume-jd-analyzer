@@ -21,6 +21,10 @@ describe("skill matching", () => {
     expect(lineHasSkill("Go-to-market strategy", go)).toBe(false);
     expect(lineHasSkill("Owned the Go to market plan", go)).toBe(false);
     expect(lineHasSkill("Ready to go live next week", go)).toBe(false);
+    expect(lineHasSkill("Go-live support for the launch", go)).toBe(false);
+    expect(lineHasSkill("Go through the backlog weekly.", go)).toBe(false);
+    expect(lineHasSkill("Go for it.", go)).toBe(false);
+    expect(lineHasSkill("Wrote services in Go for 3 years", go)).toBe(true);
   });
 
   it("matches AWS Lambda but not lambda expressions", () => {
@@ -29,6 +33,9 @@ describe("skill matching", () => {
     expect(lineHasSkill("Used Lambda, API Gateway and S3", lambda)).toBe(true);
     expect(lineHasSkill("Used lambda expressions in Java", lambda)).toBe(false);
     expect(lineHasSkill("Lambda expressions in Java", lambda)).toBe(false);
+    expect(lineHasSkill("Java 8 Lambda Expressions", lambda)).toBe(false);
+    expect(lineHasSkill("Taught Lambda Calculus", lambda)).toBe(false);
+    expect(lineHasSkill("Built react components and a React app", getSkill("react")!)).toBe(true);
   });
 
   it("does not match rest, react or safe used as ordinary words", () => {
@@ -143,12 +150,55 @@ describe("negation", () => {
     expect(docker("No outages. Ran Docker builds for 12 services.")).toBe("matched");
   });
 
+  it("negates only a have/know/use frame, not other uses of no, not or without", () => {
+    const state = (resume: string, id: string, job = "Required: Kubernetes, Python, Go, Docker, SQL, Java") =>
+      finding(analyze(job, resume, SAMPLE_DATE), id).state;
+    expect(state("No issues with Kubernetes rollouts across 40 clusters.", "kubernetes")).toBe("matched");
+    expect(state("Not only Python but also Go services for 12 teams.", "python")).toBe("matched");
+    expect(state("Without hesitation I used Docker to containerise 9 services.", "docker")).toBe("matched");
+    expect(state("Led a team of 6 with no attrition, building Python ETL jobs.", "python")).toBe("matched");
+    expect(state("Never missed a deadline using Terraform", "terraform", "Required: Terraform")).toBe("matched");
+    for (const phrase of ["no experience with", "no knowledge of", "never used", "never worked with", "without experience in", "not familiar with", "lack of"]) {
+      expect(state(`I have ${phrase} Docker.`, "docker")).toBe("missing");
+    }
+  });
+
+  it("negates every skill in a list after a negating frame", () => {
+    const job = "Required: Python, SQL, Docker, Java";
+    const a = analyze(job, "No experience with Python, SQL, or Docker. Built Java services for 3 teams.", SAMPLE_DATE);
+    expect(["python", "sql", "docker"].map((id) => finding(a, id).state)).toEqual(["missing", "missing", "missing"]);
+    expect(finding(a, "java").state).toBe("matched");
+    const b = analyze(job, "Never worked with Python or Java professionally.", SAMPLE_DATE);
+    expect(["python", "java"].map((id) => finding(b, id).state)).toEqual(["missing", "missing"]);
+  });
+
   it("does not treat 'not required' in a job description as required", () => {
     const job = "Required qualifications\n- Python\nKubernetes is not required for this role.";
     const result = analyze(job, "Python developer for several years building services.", SAMPLE_DATE);
     expect(finding(result, "python").importance).toBe("required");
     expect(finding(result, "kubernetes").importance).not.toBe("required");
     expect(result.requiredMissing).toBe(0);
+  });
+});
+
+describe("performance on long single lines", () => {
+  const timed = (job: string, resume: string) => {
+    const start = performance.now();
+    analyze(job, resume, SAMPLE_DATE);
+    return performance.now() - start;
+  };
+
+  it("analyzes a 300,000-character single line in well under a second", () => {
+    const line = "Built Python services for Kubernetes and Docker teams with no sentence breaks ".repeat(4000).slice(0, 300_000);
+    expect(timed(line, line)).toBeLessThan(2000);
+  });
+
+  it("handles 100,000 matches of the same skill", () => {
+    expect(timed("Required: Go", "Go ".repeat(100_000))).toBeLessThan(2000);
+  });
+
+  it("handles 30,000 negated mentions", () => {
+    expect(timed("Required: Docker", "no Docker ".repeat(30_000))).toBeLessThan(2000);
   });
 });
 
@@ -199,6 +249,48 @@ describe("job description sections", () => {
     expect(importance(job, "docker")).toBe("mentioned");
     expect(importance(job, "kubernetes")).toBe("preferred");
     expect(importance(job, "go")).toBe("mentioned");
+  });
+});
+
+describe("more section layouts", () => {
+  const importance = (job: string, id: string) => finding(analyze(job, "x", SAMPLE_DATE), id).importance;
+
+  it.each([
+    "What you'll be doing",
+    "What you will be doing",
+    "Your responsibilities",
+    "Duties",
+    "Day to day",
+    "Your impact",
+    "Who we are",
+    "Compensation",
+    "Location",
+    "The opportunity",
+    "Our tech stack",
+    "Why you'll love it",
+  ])("ends the required section at %s", (heading) => {
+    const job = `Engineer\nRequirements\n- Python\n${heading}\nWork with Terraform daily`;
+    expect(importance(job, "python")).toBe("required");
+    expect(importance(job, "terraform")).toBe("mentioned");
+  });
+
+  it.each(["Nice-to-haves", "Nice to haves", "Pluses"])("reads %s as a preferred section", (heading) => {
+    const job = `Engineer\nRequirements\n- Python\n${heading}\n- Terraform`;
+    expect(importance(job, "terraform")).toBe("preferred");
+  });
+
+  it("reads markdown headings", () => {
+    const job = "Engineer\n## Requirements\n- Python\n**Nice to have**\n- Terraform\n**Responsibilities:**\nOperate Docker";
+    expect(importance(job, "python")).toBe("required");
+    expect(importance(job, "terraform")).toBe("preferred");
+    expect(importance(job, "docker")).toBe("mentioned");
+  });
+
+  it("splits a single line at a nice-to-have marker", () => {
+    const job = "Required: Python, SQL. Nice to have: Airflow, Go.";
+    expect(importance(job, "python")).toBe("required");
+    expect(importance(job, "go")).toBe("preferred");
+    expect(importance("Required: Python. Preferred: Docker", "docker")).toBe("preferred");
   });
 });
 
@@ -336,6 +428,13 @@ describe("saved reports", () => {
     expect(() => parseAnalysis(JSON.stringify({ ...base, version: 2 }))).toThrow(/different version/);
     expect(() => parseAnalysis(JSON.stringify({ ...base, version: 1, analysis: { findings: [] } }))).toThrow(/downloaded from RoleFit/);
     expect(() => parseAnalysis(JSON.stringify({ ...base, version: 1, analysis: { generatedAt: "nope", findings: [] } }))).toThrow(/downloaded from RoleFit/);
+  });
+
+  it("rejects a saved file whose text is over the size limit", () => {
+    const big = "x ".repeat(160_000);
+    const base = { type: "rolefit-analysis", version: 1, analysis: { generatedAt: "2026-01-02T03:04:05.000Z", findings: [] } };
+    expect(() => parseAnalysis(JSON.stringify({ ...base, jobDescription: big, resume: "x" }))).toThrow(/too much text/);
+    expect(() => parseAnalysis(JSON.stringify({ ...base, jobDescription: "x", resume: big }))).toThrow(/too much text/);
   });
 
   it("round-trips saved analysis files", () => {

@@ -28,7 +28,7 @@ export const CATEGORIES: SkillCategory[] = [
 export const SKILLS: Skill[] = [
   // Cloud & Infrastructure
   { id: "aws", name: "AWS", category: "Cloud & Infrastructure", aliases: ["aws", "amazon web services"] },
-  { id: "lambda", name: "AWS Lambda", category: "Cloud & Infrastructure", aliases: ["aws lambda"], patterns: [/(?<![A-Za-z0-9])Lambda(?![A-Za-z0-9])(?!\s+(?:expression|calculus))/g] },
+  { id: "lambda", name: "AWS Lambda", category: "Cloud & Infrastructure", aliases: ["aws lambda"], patterns: [/(?<![A-Za-z0-9])Lambda(?![A-Za-z0-9])(?!\s+(?:[Ee]xpression|[Cc]alculus|EXPRESSION|CALCULUS))/g] },
   { id: "s3", name: "Amazon S3", category: "Cloud & Infrastructure", aliases: ["amazon s3", "s3"] },
   { id: "ec2", name: "Amazon EC2", category: "Cloud & Infrastructure", aliases: ["amazon ec2", "ec2"] },
   { id: "dynamodb", name: "DynamoDB", category: "Cloud & Infrastructure", aliases: ["dynamodb", "dynamo db"] },
@@ -82,10 +82,10 @@ export const SKILLS: Skill[] = [
   { id: "typescript", name: "TypeScript", category: "Engineering", aliases: ["typescript"] },
   { id: "javascript", name: "JavaScript", category: "Engineering", aliases: ["javascript", "java script", "es6"] },
   { id: "java", name: "Java", category: "Engineering", aliases: ["java", "java 8", "java 11", "java 17"] },
-  { id: "go", name: "Go", category: "Engineering", aliases: ["golang", "go programming", "go language"], patterns: [/(?<![A-Za-z0-9])Go(?![A-Za-z0-9])(?!-(?:to|getter)\b)(?!\s+(?:to|beyond|ahead|live)\b)/g] },
+  { id: "go", name: "Go", category: "Engineering", aliases: ["golang", "go programming", "go language"], patterns: [/(?<![A-Za-z0-9])Go(?![A-Za-z0-9])(?!-(?:to|getter|live)\b)(?!\s+(?:to|beyond|ahead|live|through)\b)(?!\s+for\s+it\b)/g] },
   { id: "csharp", name: "C# / .NET", category: "Engineering", aliases: ["c#", ".net", "dotnet", "asp.net"] },
   { id: "cpp", name: "C++", category: "Engineering", aliases: ["c++", "cpp"] },
-  { id: "react", name: "React", category: "Engineering", aliases: ["react.js", "reactjs"], patterns: [/(?<![A-Za-z0-9])React(?![A-Za-z0-9])(?!\s+to\b)/g] },
+  { id: "react", name: "React", category: "Engineering", aliases: ["react.js", "reactjs", "react app", "react component"], patterns: [/(?<![A-Za-z0-9])React(?![A-Za-z0-9])(?!\s+to\b)/g] },
   { id: "nodejs", name: "Node.js", category: "Engineering", aliases: ["node.js", "nodejs", "node js"] },
   { id: "rest", name: "REST APIs", category: "Engineering", aliases: ["rest api", "restful"], patterns: [/(?<![A-Za-z0-9])REST(?![A-Za-z0-9])/g] },
   { id: "graphql", name: "GraphQL", category: "Engineering", aliases: ["graphql"] },

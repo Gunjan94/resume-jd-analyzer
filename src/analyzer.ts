@@ -56,8 +56,9 @@ const LISTED_ONLY_FACTOR = 0.5;
 const REQUIRED_PATTERN = /\b(required|must have|must-have|essential|minimum qualifications?|mandatory|proficien(?:t|cy)|strong experience)\b/gi;
 const PREFERRED_PATTERN = /\b(?:preferred|nice to have|nice-to-have|desirable|bonus|a plus|good to have|would be an advantage)\b|\(plus\)|\bplus[.)]*$/i;
 const REQUIRED_HEADING = /^(?:(?:required|minimum|basic|essential|mandatory|must[- ]have)(?: (?:qualifications?|requirements?|skills|experience))?|qualifications|requirements|what you(?:'ll| will)? need|what we(?:'re| are) looking for|who you are|you bring|you have)$/;
-const PREFERRED_HEADING = /^(?:(?:preferred|desired|desirable|bonus|nice[- ]to[- ]have|good[- ]to[- ]have)(?: (?:qualifications?|requirements?|skills|experience|points))?|extra credit)$/;
-const RESET_HEADING = /^(?:(?:key |main )?responsibilit(?:y|ies)|what you(?:'ll| will) do|the role|the team|about(?: .*)?|(?:our )?benefits(?: (?:and|&) perks)?|perks(?: (?:and|&) benefits)?|what we offer|why join us|what success looks like|overview)$/;
+const PREFERRED_HEADING = /^(?:(?:preferred|desired|desirable|bonus|nice[- ]to[- ]haves?|good[- ]to[- ]haves?)(?: (?:qualifications?|requirements?|skills|experience|points))?|extra credit|pluses)$/;
+const PREFERRED_MARKER = /\s+(?=(?:nice[- ]to[- ]haves?|preferred(?: (?:qualifications?|skills))?|bonus(?: points)?)\s*:)/i;
+const RESET_HEADING = /^(?:(?:key |main )?responsibilit(?:y|ies)|what you(?:'ll| will) (?:do|be doing)|your responsibilities|duties|day[- ]to[- ]day|your impact|who we are|compensation(?: (?:and|&) benefits)?|location|the opportunity|our tech stack|why you(?:'ll| will) love it|the role|the team|about(?: .*)?|(?:our )?benefits(?: (?:and|&) perks)?|perks(?: (?:and|&) benefits)?|what we offer|why join us|what success looks like|overview)$/;
 const SKILLS_HEADING = /^(?:(?:technical|key|core|relevant) )?(?:skills|technologies|tech stack|tools(?: (?:and|&) technologies)?|competencies)$/;
 const RESUME_HEADING = /^(?:summary|profile|objective|(?:work |professional |relevant )?experience|employment(?: history)?|projects?|education|certifications?|certificates|achievements|awards|publications|languages|interests|references|volunteering)$/;
 const ACTION_WORDS = "built|created|designed|delivered|developed|implemented|launched|led|migrated|reduced|increased|improved|automated|deployed|integrated|optimized|optimised|architected|scaled|resolved|owned|drove|saved|cut|grew|shipped|established";
@@ -66,6 +67,22 @@ const ACTION_START = new RegExp(`^(?:${ACTION_WORDS})\\b`, "i");
 const METRIC_PATTERN = /(\d+(?:\.\d+)?\s*%|\$\s?\d+|\b\d+[x×]\b|\b\d+(?:,\d{3})+\b|\b\d+\s?(?:ms|seconds?|minutes?|hours?|days?|weeks?|months?|users?|customers?|requests?|transactions?|teams?|people|services?|countries|regions|engineers?)\b)/i;
 const NEGATOR = /^(?:no|not|never|without)$|n't$/;
 const NEGATION_WINDOW = 4;
+/** How far back from a match to look. A negating phrase is only a few words long. */
+const LOOKBACK_CHARS = 100;
+const EXPERIENCE = "(?:experience|exposure|knowledge|familiarity|expertise|background)";
+const QUALIFIER = "(?:(?:prior|any|professional|hands-on|commercial|practical|direct|real)\\s+)*";
+const PREPOSITION = "(?:\\s+(?:with|of|in|on|using|at))?";
+const NEGATING_FRAME = [
+  `(?:no|little|zero)\\s+${QUALIFIER}${EXPERIENCE}${PREPOSITION}`,
+  `(?:never|haven't|hasn't|hadn't|didn't|don't|(?:have|has|had|did|do) not)\\s+(?:used|worked|touched|written|built|seen|tried|deployed|run|ran)${PREPOSITION}`,
+  `without\\s+${QUALIFIER}(?:${EXPERIENCE}${PREPOSITION})?`,
+  `not\\s+(?:familiar|experienced|proficient|comfortable|skilled)${PREPOSITION}`,
+  `(?:lack|lacks|lacking)(?:\\s+of)?\\s+${QUALIFIER}(?:${EXPERIENCE}${PREPOSITION})?`,
+].join("|");
+const LIST_ITEM = "(?:[a-z0-9.+#/-]+(?:\\s[a-z0-9.+#/-]+){0,2}(?:,\\s*(?:(?:or|and|nor)\\s+)?|\\s+(?:or|and|nor)\\s+|\\s*[/&]\\s*))*";
+/** A negating have/know/use phrase, then any skills already listed, right before the match. */
+const NEGATED_TAIL = new RegExp(`(?:^|[^a-z0-9'])(?:${NEGATING_FRAME})\\s*${LIST_ITEM}$`);
+const NEGATION_SENTENCE_BREAK = /[.;!?]\s+/g;
 
 interface Line {
   text: string;
@@ -90,10 +107,25 @@ for (const skill of SKILLS) {
   COMPILED.set(skill.id, [...skill.aliases.map((alias) => aliasPattern(alias)), ...(skill.patterns ?? [])]);
 }
 
-/** True when a negating word sits within a few words before `index`, in the same sentence. */
+/** The sentence text in the short stretch before `index`. Never looks at the rest of the line. */
+function tailBefore(text: string, index: number): string {
+  const start = Math.max(0, index - LOOKBACK_CHARS);
+  let tail = text.slice(start, index);
+  if (start > 0) tail = tail.replace(/^\S*/, "");
+  const breaks = [...tail.matchAll(NEGATION_SENTENCE_BREAK)];
+  const last = breaks[breaks.length - 1];
+  if (last) tail = tail.slice(last.index + last[0].length);
+  return tail.toLowerCase().replace(/’/g, "'");
+}
+
+/** True when the skill at `index` is introduced by a phrase such as "no experience with" or "never used". */
 function negatedBefore(text: string, index: number): boolean {
-  const sentence = text.slice(0, index).split(/[.;!?]\s+/).pop() ?? "";
-  const words = sentence.toLowerCase().replace(/’/g, "'").split(/\s+/).filter(Boolean).slice(-NEGATION_WINDOW);
+  return NEGATED_TAIL.test(tailBefore(text, index));
+}
+
+/** True when a negating word sits within a few words before a cue such as "required", as in "is not required". */
+function negatedCue(text: string, index: number): boolean {
+  const words = tailBefore(text, index).split(/\s+/).filter(Boolean).slice(-NEGATION_WINDOW);
   return words.some((word) => NEGATOR.test(word.replace(/^[("']+|[,:)"']+$/g, "")));
 }
 
@@ -104,6 +136,7 @@ function skillIndex(line: string, skill: Skill, skipNegated: boolean): number {
     for (const match of line.matchAll(pattern)) {
       if (skipNegated && negatedBefore(line, match.index)) continue;
       if (first < 0 || match.index < first) first = match.index;
+      break;
     }
   }
   return first;
@@ -128,7 +161,7 @@ function parseLines(text: string): Line[] {
     .split("\n")
     .map((raw) => {
       const trimmed = raw.trim();
-      const stripped = trimmed.replace(/^[•*\-\u2013\u2014]\s*/, "");
+      const stripped = trimmed.replace(/^[•*\-\u2013\u2014](?!\*)\s*/, "");
       return { text: stripped.replace(/\s+/g, " ").trim(), bullet: stripped !== trimmed };
     })
     .filter((line) => line.text.length > 1);
@@ -149,9 +182,11 @@ function snippet(line: string, at: number, max = 320): string {
 /** The lower-case label of a heading line, or null for body text and bullets. */
 function headingLabel(line: Line): string | null {
   if (line.bullet) return null;
-  const inline = /^([^:]{1,50}):(?:\s|$)/.exec(line.text);
-  if (!inline && /[.!?;,]$/.test(line.text)) return null;
-  const label = inline ? inline[1] : line.text;
+  // Drop markdown marks: "## Requirements", "**Requirements**", "**Requirements:** ...".
+  const text = line.text.replace(/^[#*_]+\s*/, "").replace(/[*_]+(?=:)|(?<=:)[*_]+|[*_]+$/g, "");
+  const inline = /^([^:]{1,50}):(?:\s|$)/.exec(text);
+  if (!inline && /[.!?;,]$/.test(text)) return null;
+  const label = inline ? inline[1] : text;
   if (label.split(" ").length > 8) return null;
   return label.toLowerCase().replace(/’/g, "'").trim();
 }
@@ -181,7 +216,8 @@ function jobTitle(lines: Line[]): string {
 function importanceForLines(lines: Line[]): Map<string, { importance: Importance; evidence: string[] }> {
   const result = new Map<string, { importance: Importance; evidence: string[] }>();
   let section: "required" | "preferred" | null = null;
-  for (const line of lines) {
+  const segments = lines.flatMap((line) => line.text.split(PREFERRED_MARKER).map((text) => ({ ...line, text })));
+  for (const line of segments) {
     const label = headingLabel(line);
     if (label !== null) {
       if (PREFERRED_HEADING.test(label)) section = "preferred";
@@ -190,7 +226,7 @@ function importanceForLines(lines: Line[]): Map<string, { importance: Importance
     }
     // A required cue wins over a preferred cue. "Not required" makes a skill preferred, not required.
     const requiredCues = [...line.text.matchAll(REQUIRED_PATTERN)];
-    const requiredCue = requiredCues.some((cue) => !negatedBefore(line.text, cue.index));
+    const requiredCue = requiredCues.some((cue) => !negatedCue(line.text, cue.index));
     let importance: Importance = section ?? "mentioned";
     if (requiredCue) importance = "required";
     else if (PREFERRED_PATTERN.test(line.text) || requiredCues.length) importance = "preferred";

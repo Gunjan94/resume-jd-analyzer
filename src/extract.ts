@@ -4,6 +4,8 @@ export const MAX_PDF_PAGES = 30;
 const MAX_DOCX_XML_BYTES = 5 * 1024 * 1024;
 export const ACCEPTED_EXTENSIONS = [".txt", ".md", ".pdf", ".docx"];
 
+export const TOO_MUCH_TEXT = `That file has too much text (over ${MAX_TEXT_CHARS.toLocaleString("en-US")} characters). Paste only the relevant part instead.`;
+
 export class FileExtractionError extends Error {}
 
 function extension(name: string): string {
@@ -98,9 +100,7 @@ export async function extractTextFromFile(file: File): Promise<string> {
     );
   }
   if (cleaned.length > MAX_TEXT_CHARS) {
-    throw new FileExtractionError(
-      `That file has too much text (over ${MAX_TEXT_CHARS.toLocaleString("en-US")} characters). Paste only the relevant part instead.`,
-    );
+    throw new FileExtractionError(TOO_MUCH_TEXT);
   }
   return cleaned;
 }

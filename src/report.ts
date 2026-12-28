@@ -1,3 +1,4 @@
+import { MAX_TEXT_CHARS, TOO_MUCH_TEXT } from "./extract";
 import { analyze, importanceLabel, recommendation, type Analysis, type SkillFinding } from "./analyzer";
 
 function escapeHtml(value: string): string {
@@ -181,6 +182,7 @@ export function parseAnalysis(text: string): SavedAnalysis {
   ) {
     throw new Error(NOT_ROLEFIT);
   }
+  if (root.jobDescription.length > MAX_TEXT_CHARS || root.resume.length > MAX_TEXT_CHARS) throw new Error(TOO_MUCH_TEXT);
   return {
     jobDescription: root.jobDescription,
     resume: root.resume,
