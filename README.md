@@ -63,7 +63,7 @@ The unit tests cover matching, negation, job-description sections, skills lists,
 
 - Keyword and alias matching, not semantic understanding.
 - Section detection is heuristic. Unusual job-description layouts may be misclassified.
-- Negation is a four-word window ("no experience with X"). Years of experience are not compared.
+- Negation only covers phrases like "no experience with X", "never used X" and "not familiar with X". Years of experience are not compared.
 - Text is capped at 300,000 characters and PDFs at 30 pages.
 - Scanned PDFs without a text layer are not supported; paste the text instead.
 - Bullet scores are writing prompts, not quality judgments.
@@ -77,7 +77,7 @@ See [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 - No file or text leaves the browser.
 - Downloaded reports contain no scripts, and carry a content security policy that blocks them.
 - The app page has its own content security policy that allows only its own scripts and PDF worker.
-- Opening a saved analysis recomputes the result from the saved text, so an edited file cannot inject content.
+- Opening a saved analysis recomputes the result from the saved text, so an edited file cannot inject content. A file saved by an older version is scored again with the current rules, so its score can differ from the one it was saved with.
 
 ## Licence
 
