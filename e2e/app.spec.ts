@@ -69,20 +69,25 @@ test("extracts PDF, DOCX and TXT resumes locally", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /Resume/ }).first().click();
   const input = page.locator('input[type="file"][accept*=".pdf"]');
+  const resume = page.getByLabel("Resume", { exact: true });
 
+  // Empty the box before each upload so every assertion waits for that file's own text.
+  await resume.fill("");
   await input.setInputFiles("e2e/fixtures/sample-resume.pdf");
-  await expect(page.getByLabel("Resume", { exact: true })).toHaveValue(/Jordan Lee/);
-  await expect(page.getByLabel("Resume", { exact: true })).toHaveValue(/AWS Lambda/);
+  await expect(resume).toHaveValue(/Jordan Lee/);
+  await expect(resume).toHaveValue(/AWS Lambda/);
 
+  await resume.fill("");
   await input.setInputFiles("e2e/fixtures/sample-resume.docx");
-  await expect(page.getByLabel("Resume", { exact: true })).toHaveValue(/Jordan Lee/);
+  await expect(resume).toHaveValue(/Jordan Lee/);
 
+  await resume.fill("");
   await input.setInputFiles({
     name: "resume.txt",
     mimeType: "text/plain",
     buffer: Buffer.from("Built a Python service used by 200 customers."),
   });
-  await expect(page.getByLabel("Resume", { exact: true })).toHaveValue("Built a Python service used by 200 customers.");
+  await expect(resume).toHaveValue("Built a Python service used by 200 customers.");
   await expect(page.locator(".error-banner")).toHaveCount(0);
 });
 
